@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Outfit", "Noto Sans SC", system-ui, sans-serif;
+  color: #18110d;
+  background: #fcf7f2;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.leaflet-container {
+  font-family: "Outfit", "Noto Sans SC", system-ui, sans-serif;
+}

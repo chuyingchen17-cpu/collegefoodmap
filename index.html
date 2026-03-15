@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>校味雷达</title>
+    <meta
+      name="description"
+      content="校味雷达：面向大学城学生的美食地图，支持真实地图、最新活动、AI 推荐、学生好评榜和个人空间。"
+    />
+    <!-- 使用国内 CDN 字体 -->
+    <link rel="preconnect" href="https://cdn.staticfile.org" />
+    <link
+      href="https://cdn.staticfile.org/fontsource/5.0.0/outfit.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.staticfile.org/fontsource/5.0.0/noto-sans-sc.css"
+      rel="stylesheet"
+    />
+    <!-- Leaflet 地图库 - 使用国内 CDN -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.staticfile.org/leaflet/1.9.4/leaflet.css"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <nav class="topbar topbar-main">
+          <div class="brand-group">
+            <div class="brand-icon">🍜</div>
+            <div class="brand">
+              <span class="brand-title">校味雷达</span>
+              <span class="brand-badge">Campus Food Decision Map</span>
+            </div>
+          </div>
+          <p class="brand-slogan">不是"搜附近"，而是"帮你现在决定吃什么"</p>
+          <button class="profile-entry" id="profile-entry" type="button" aria-label="进入个人空间">
+            <span class="profile-avatar">Y</span>
+          </button>
+        </nav>
+      </header>
+
+      <div class="content-tabs">
+        <div class="page-tabs" id="page-tabs">
+          <button class="page-tab is-active" data-tab="recommend" type="button">推荐</button>
+          <button class="page-tab" data-tab="ai" type="button">AI推荐</button>
+          <button class="page-tab" data-tab="activity" type="button">最新活动</button>
+          <button class="page-tab" data-tab="ranking" type="button">榜单</button>
+          <button class="page-tab" data-tab="profile" type="button">个人空间</button>
+        </div>
+      </div>
+
+      <main id="explore" class="tab-page is-active" data-page="recommend">
+        <div class="main-layout">
+          <aside class="control-panel">
+            <div class="panel-block">
+              <div class="section-heading">
+                <h2>地图</h2>
+              </div>
+              <div class="map-frame">
+                <div class="mini-map-stage" id="map-stage"></div>
+              </div>
+            </div>
+          </aside>
+
+          <section class="experience-panel">
+            <div id="recommend-home">
+              <div class="results-toolbar">
+                <div class="toolbar-head">
+                  <div class="toolbar-search-row">
+                    <div class="results-search">
+                      <input id="search-input" type="search" placeholder="搜索店名 / 标签 / 招牌菜" />
+                    </div>
+                    <button class="button button-secondary toolbar-search-button" id="search-submit" type="button">搜索</button>
+                    <button class="button button-primary toolbar-ai-button" id="ai-prompt-submit" type="button">AI推荐</button>
+                  </div>
+                </div>
+                <div class="filter-rail">
+                  <button class="filter-all-button" id="all-filters-toggle" type="button">
+                    <span class="filter-icon">≡</span>
+                    <span class="filter-count" id="all-filters-count">0</span>
+                    <span>全部筛选</span>
+                  </button>
+                  <div class="filter-scroll">
+                    <label class="filter-select-pill">
+                      <span>预算</span>
+                      <select id="price-filter">
+                        <option value="all">不限</option>
+                        <option value="low">20 元内</option>
+                        <option value="mid">20-35 元</option>
+                        <option value="high">35 元以上</option>
+                      </select>
+                    </label>
+                    <button class="filter-chip-toggle" id="open-now-toggle" type="button">下课快吃</button>
+                    <button class="filter-chip-toggle" id="reservations-toggle" type="button">轻松约会</button>
+                    <button class="filter-chip-toggle" id="waitlist-toggle" type="button">朋友聚餐</button>
+                    <button class="filter-chip-toggle" id="delivery-toggle" type="button">十分钟外卖</button>
+                    <button class="filter-chip-toggle" id="takeout-toggle" type="button">宿舍夜宵</button>
+                    <label class="filter-select-pill">
+                      <span>排序</span>
+                      <select id="sort-filter">
+                        <option value="recommended">推荐优先</option>
+                        <option value="rating">评分最高</option>
+                        <option value="distance">最近可达</option>
+                        <option value="price">价格最低</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="results-panel" id="results-view">
+                <div class="results-header">
+                  <div>
+                    <h2>商铺推荐</h2>
+                    <p id="results-count">0 家商铺</p>
+                  </div>
+                </div>
+                <div class="card-list" id="restaurant-list"></div>
+                <div class="pagination" id="results-pagination"></div>
+              </div>
+            </div>
+
+            <section class="detail-panel hidden" id="detail-panel">
+              <div class="detail-empty" id="detail-empty">
+                <h2>选中一家店铺</h2>
+                <p>查看图片、学生评价、点赞收藏数和推荐理由。</p>
+              </div>
+
+              <div class="detail-content hidden" id="detail-content">
+                <div class="detail-page-top">
+                  <button class="button button-secondary" id="detail-back" type="button">返回商铺推荐</button>
+                </div>
+                <div class="detail-hero">
+                  <img class="detail-cover" id="detail-cover" alt="" />
+                  <div class="detail-hero-info">
+                    <p class="detail-campus" id="detail-campus"></p>
+                    <div class="detail-title-row">
+                      <div>
+                        <h2 id="detail-name"></h2>
+                      </div>
+                      <div class="detail-score">
+                        <span id="detail-rating"></span>
+                      </div>
+                    </div>
+                    <div class="tag-row" id="detail-tags"></div>
+                    <p class="detail-description" id="detail-description"></p>
+                    <div class="detail-quick-meta" id="detail-quick-meta"></div>
+                  </div>
+                </div>
+
+                <div class="detail-body">
+                  <div class="detail-stats" id="detail-stats"></div>
+
+                  <div class="detail-actions">
+                    <button class="button button-secondary" id="detail-like" type="button">点赞</button>
+                    <button class="button button-secondary" id="detail-favorite" type="button">加入收藏</button>
+                    <button class="button button-primary" id="detail-share" type="button">生成分享卡片</button>
+                  </div>
+
+                  <div class="reason-box">
+                    <span>为什么推荐你来这里</span>
+                    <p id="detail-reason"></p>
+                  </div>
+
+                  <div class="detail-list-block detail-review-block">
+                    <div class="detail-review-head">
+                      <span>真实学生评价</span>
+                      <small id="detail-review-summary"></small>
+                    </div>
+                    <div class="detail-review-filters" id="detail-review-filters"></div>
+                    <div class="review-list detail-review-list" id="detail-reviews"></div>
+                  </div>
+
+                  <form class="review-form" id="review-form">
+                    <span class="subheading">留下你的评价</span>
+                    <label>
+                      我的评分
+                      <select id="review-rating">
+                        <option value="5">5 分</option>
+                        <option value="4">4 分</option>
+                        <option value="3">3 分</option>
+                        <option value="2">2 分</option>
+                        <option value="1">1 分</option>
+                      </select>
+                    </label>
+                    <label>
+                      我的点评
+                      <textarea id="review-text" rows="3" placeholder="例如：适合晚自习后和朋友一起去，排队 10 分钟可以接受。"></textarea>
+                    </label>
+                    <button class="button button-primary" type="submit">保存到我的评价记录</button>
+                  </form>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <aside class="sidebar">
+            <!-- 预留空间，保持布局对称 -->
+          </aside>
+        </div>
+      </main>
+
+      <section class="tab-page" data-page="activity">
+        <div class="main-layout">
+          <section class="experience-panel">
+            <div class="activity-filter-bar">
+              <div class="activity-status-wrap">
+                <span class="activity-filter-label">活动状态</span>
+                <div class="chip-row" id="activity-status-row"></div>
+              </div>
+              <div class="activity-filter-selects">
+                <label class="filter-select-pill">
+                  <span>活动类型</span>
+                  <select id="activity-type-filter">
+                    <option value="all">全部类型</option>
+                    <option value="满减">满减</option>
+                    <option value="折扣">折扣</option>
+                    <option value="套餐">套餐</option>
+                    <option value="赠品">赠品</option>
+                  </select>
+                </label>
+                <label class="filter-select-pill">
+                  <span>用餐模式</span>
+                  <select id="activity-mode-filter">
+                    <option value="all">全部模式</option>
+                    <option value="支持外卖">支持外卖</option>
+                    <option value="团购">团购</option>
+                  </select>
+                </label>
+                <label class="filter-select-pill">
+                  <span>排序方式</span>
+                  <select id="activity-sort-filter">
+                    <option value="latest">最新发布</option>
+                    <option value="saving">省钱最多</option>
+                    <option value="ending">即将结束</option>
+                  </select>
+                </label>
+                <button class="button button-secondary" id="activity-reset-filters" type="button">重置</button>
+              </div>
+            </div>
+            <div class="results-panel activity-list-panel" id="activity-list-panel">
+              <div class="card-list activity-list" id="activity-list"></div>
+            </div>
+          </section>
+
+          <aside class="sidebar">
+            <section class="detail-panel activity-detail-panel" id="activity-detail-panel">
+              <div class="detail-empty" id="activity-detail-empty">
+                <h2>点开活动查看详情</h2>
+                <p>查看截止时间、门槛、适用方式和推荐理由。</p>
+              </div>
+              <div id="activity-detail-content"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section class="tab-page" data-page="ai">
+        <div class="ai-page-top">
+          <!-- 顶部输入区域 -->
+          <div class="panel-block ai-input-section">
+            <div class="section-heading">
+              <h2>AI 智能推荐</h2>
+              <p>描述你的需求，AI帮你选择最合适的店铺</p>
+            </div>
+
+            <div class="ai-quick-tags">
+              <span class="ai-quick-label">快捷场景：</span>
+              <div class="ai-tags-row">
+                <button class="ai-tag-btn" data-prompt="夜宵想吃热的，30元以内">🌙 夜宵</button>
+                <button class="ai-tag-btn" data-prompt="和朋友聚餐，预算50元">👥 聚餐</button>
+                <button class="ai-tag-btn" data-prompt="一个人吃饭，要快">🍱 一人食</button>
+                <button class="ai-tag-btn" data-prompt="学习累了想续命">📚 学习续命</button>
+                <button class="ai-tag-btn" data-prompt="约会想要氛围好">💕 约会</button>
+                <button class="ai-tag-btn" data-prompt="月底省钱吃饱">💰 省钱</button>
+              </div>
+            </div>
+
+            <div class="ai-page-input-row">
+              <input id="ai-tab-input" type="search" placeholder="例如：晚自习后想吃热乎的，30元以内，近一点" />
+              <button class="button button-primary" id="ai-tab-submit" type="button">开始推荐</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI 加载状态 -->
+        <div class="ai-loading hidden" id="ai-loading">
+          <div class="ai-loading-content">
+            <div class="ai-loading-spinner"></div>
+            <p>AI 正在为你分析口味...</p>
+          </div>
+        </div>
+
+        <!-- 推荐结果区域，默认隐藏 -->
+        <div class="main-layout hidden" id="ai-results-layout">
+          <!-- 中间结果列表 -->
+          <section class="experience-panel">
+            <div class="ai-results-header">
+              <div class="ai-results-title-row">
+                <h2>为你推荐</h2>
+                <button class="button button-secondary button-small" id="ai-copy-all" type="button">一键复制推荐</button>
+              </div>
+              <p id="ai-tab-result-summary"></p>
+            </div>
+
+            <div class="results-panel ai-results-panel" id="ai-results-panel">
+              <div class="ai-result-list" id="ai-tab-list"></div>
+            </div>
+          </section>
+
+          <!-- 右侧详情面板 -->
+          <aside class="sidebar">
+            <section class="detail-panel" id="ai-detail-panel">
+              <div class="detail-empty" id="ai-detail-empty">
+                <h2>点开查看详情</h2>
+                <p>点击推荐结果查看详细信息。</p>
+              </div>
+              <div id="ai-detail-content"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <div class="filter-drawer-shell hidden" id="filter-drawer-shell">
+        <button class="filter-drawer-backdrop" id="filter-drawer-backdrop" type="button" aria-label="关闭筛选面板"></button>
+        <aside class="filter-drawer-panel" id="filter-drawer">
+          <div class="filter-drawer-head">
+            <h2>筛选设置</h2>
+            <button class="button button-secondary" id="filter-drawer-close" type="button">关闭</button>
+          </div>
+          <div class="filter-drawer-body">
+            <div class="subsection">
+              <span class="subheading">校园</span>
+              <div class="chip-row" id="campus-switcher"></div>
+            </div>
+            <div class="subsection">
+              <span class="subheading">筛选条件</span>
+              <div class="toolbar-selects drawer-selects drawer-filter-grid">
+                <label class="toolbar-control">
+                  <span>菜系</span>
+                  <select id="cuisine-filter"></select>
+                </label>
+                <label class="toolbar-control">
+                  <span>场景</span>
+                  <select id="scenario-filter"></select>
+                </label>
+                <label class="toolbar-control">
+                  <span>预算上限</span>
+                  <input type="range" min="15" max="80" step="5" id="budget-input" />
+                  <strong id="budget-output"></strong>
+                </label>
+                <label class="toolbar-control">
+                  <span>步行时间</span>
+                  <input type="range" min="5" max="30" step="1" id="walking-input" />
+                  <strong id="walking-output"></strong>
+                </label>
+                <label class="toolbar-control toolbar-control-small">
+                  <span>人数</span>
+                  <input type="number" min="1" max="12" value="2" id="group-input" />
+                </label>
+              </div>
+            </div>
+            <div class="filter-drawer-actions">
+              <button class="button button-primary drawer-apply-button" id="apply-filters-btn" type="button">应用筛选</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <section class="tab-page" data-page="ranking">
+        <div class="main-layout">
+          <aside class="control-panel">
+            <div class="panel-block">
+              <div class="section-heading">
+                <h2>榜单类型</h2>
+              </div>
+              <div class="ranking-type-nav">
+                <button class="ranking-type-btn is-active" data-ranking-type="comprehensive" type="button">
+                  <span class="type-icon">🔥</span>
+                  <span class="type-name">综合榜</span>
+                </button>
+                <button class="ranking-type-btn" data-ranking-type="likes" type="button">
+                  <span class="type-icon">♥</span>
+                  <span class="type-name">好评榜</span>
+                </button>
+                <button class="ranking-type-btn" data-ranking-type="favorites" type="button">
+                  <span class="type-icon">♡</span>
+                  <span class="type-name">收藏榜</span>
+                </button>
+                <button class="ranking-type-btn" data-ranking-type="rating" type="button">
+                  <span class="type-icon">★</span>
+                  <span class="type-name">评分榜</span>
+                </button>
+                <button class="ranking-type-btn" data-ranking-type="reviews" type="button">
+                  <span class="type-icon">✎</span>
+                  <span class="type-name">评价榜</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-block">
+              <div class="section-heading">
+                <h2>筛选设置</h2>
+              </div>
+              <div class="chip-row" id="ranking-campus-switcher"></div>
+            </div>
+
+            <div class="panel-block">
+              <div class="section-heading">
+                <h2>实时更新</h2>
+              </div>
+              <div class="ranking-refresh-settings">
+                <label class="ranking-auto-refresh">
+                  <input type="checkbox" id="auto-refresh" />
+                  <span class="toggle-label">开启实时刷新</span>
+                </label>
+                <div class="refresh-timer" id="refresh-timer">
+                  <span>下次刷新: </span>
+                  <span id="countdown">30</span>
+                  <span>秒</span>
+                </div>
+                <button class="button button-primary" id="refresh-ranking" type="button">
+                  <span class="refresh-icon">↻</span> 立即刷新
+                </button>
+                <p class="last-refresh" id="last-refresh">最后更新: 刚刚</p>
+              </div>
+            </div>
+          </aside>
+
+          <section class="experience-panel">
+            <div class="ranking-header">
+              <div class="ranking-title-section">
+                <h2 id="ranking-title">综合热度榜</h2>
+                <p id="ranking-count">按综合热度排序，共 26 家</p>
+              </div>
+              <div class="ranking-stats">
+                <div class="ranking-stat">
+                  <span class="stat-label">实时在线</span>
+                  <span class="stat-value" id="online-count">1,234</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="results-panel ranking-list-panel" id="ranking-list-panel">
+              <div class="card-list" id="ranking-list"></div>
+            </div>
+          </section>
+
+          <aside class="sidebar">
+            <section class="detail-panel" id="ranking-detail-panel">
+              <div class="detail-empty" id="ranking-detail-empty">
+                <h2>点开榜单里的商铺</h2>
+                <p>查看高赞原因、评价摘录和详细信息。</p>
+              </div>
+              <div id="ranking-detail-content"></div>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <section class="tab-page" data-page="profile">
+        <div class="main-layout">
+          <aside class="control-panel">
+            <div class="panel-block">
+              <div class="section-heading">
+                <h2>我的主页</h2>
+              </div>
+              <div class="profile-settings-nav">
+                <button class="profile-nav-item is-active" data-profile-tab="overview" type="button"> overview
+                  <span class="nav-icon">◉</span> 概览
+                </button>
+                <button class="profile-nav-item" data-profile-tab="settings" type="button">
+                  <span class="nav-icon">⚙</span> 账号设置
+                </button>
+                <button class="profile-nav-item" data-profile-tab="favorites" type="button">
+                  <span class="nav-icon">♡</span> 我的收藏
+                </button>
+                <button class="profile-nav-item" data-profile-tab="reviews" type="button">
+                  <span class="nav-icon">✎</span> 我的评价
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <section class="experience-panel">
+            <!-- 概览页面 -->
+            <div class="profile-overview" id="profile-overview">
+              <div class="profile-header-card">
+                <div class="profile-avatar-section">
+                  <div class="profile-avatar-large" id="profile-avatar-display">Y</div>
+                  <button class="button button-secondary change-avatar-btn" id="change-avatar-btn" type="button">更换头像</button>
+                </div>
+                <div class="profile-info">
+                  <div class="profile-name-row">
+                    <h2 id="profile-nickname">校味探店员</h2>
+                    <span class="profile-level-badge" id="profile-level">Lv.1 新手探索者</span>
+                  </div>
+                  <p class="profile-joined">加入于 2024 年 9 月 · 活跃天数 <span id="active-days">180</span> 天</p>
+                  <div class="profile-exp-bar">
+                    <div class="exp-label">
+                      <span>经验值</span>
+                      <span id="exp-text">150 / 500</span>
+                    </div>
+                    <div class="exp-progress">
+                      <div class="exp-fill" id="exp-fill" style="width: 30%"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="profile-stats-grid">
+                <div class="stat-card">
+                  <span class="stat-icon">♡</span>
+                  <div class="stat-content">
+                    <strong id="favorites-count">0</strong>
+                    <span>收藏店铺</span>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-icon">♥</span>
+                  <div class="stat-content">
+                    <strong id="likes-count">0</strong>
+                    <span>点赞次数</span>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-icon">✎</span>
+                  <div class="stat-content">
+                    <strong id="reviews-count">0</strong>
+                    <span>评价次数</span>
+                  </div>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-icon">★</span>
+                  <div class="stat-content">
+                    <strong id="helpful-count">0</strong>
+                    <span>获赞次数</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="profile-badges-section">
+                <h3>我的徽章</h3>
+                <div class="badge-grid" id="profile-badges">
+                  <div class="achievement-badge locked">
+                    <span class="badge-icon">🌟</span>
+                    <span class="badge-name">首次收藏</span>
+                  </div>
+                  <div class="achievement-badge locked">
+                    <span class="badge-icon">✍️</span>
+                    <span class="badge-name">首篇评价</span>
+                  </div>
+                  <div class="achievement-badge locked">
+                    <span class="badge-icon">🔥</span>
+                    <span class="badge-name">连续打卡</span>
+                  </div>
+                  <div class="achievement-badge locked">
+                    <span class="badge-icon">🍜</span>
+                    <span class="badge-name">美食品鉴家</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 账号设置页面 -->
+            <div class="profile-settings hidden" id="profile-settings">
+              <div class="settings-section">
+                <h3>基本信息</h3>
+                <div class="settings-form">
+                  <label class="settings-field">
+                    <span class="field-label">昵称</span>
+                    <div class="field-input-row">
+                      <input type="text" id="settings-nickname" placeholder="输入新昵称" />
+                      <button class="button button-primary" id="save-nickname-btn" type="button">保存</button>
+                    </div>
+                  </label>
+                  <label class="settings-field">
+                    <span class="field-label">头像</span>
+                    <div class="field-input-row avatar-row">
+                      <div class="avatar-preview" id="avatar-preview">Y</div>
+                      <div class="avatar-options">
+                        <p class="avatar-hint">选择头像颜色</p>
+                        <div class="avatar-colors">
+                          <button class="avatar-color-btn is-active" data-color="#ff7a18" style="background:#ff7a18" type="button"></button>
+                          <button class="avatar-color-btn" data-color="#0f9d80" style="background:#0f9d80" type="button"></button>
+                          <button class="avatar-color-btn" data-color="#3867ff" style="background:#3867ff" type="button"></button>
+                          <button class="avatar-color-btn" data-color="#e91e63" style="background:#e91e63" type="button"></button>
+                          <button class="avatar-color-btn" data-color="#9c27b0" style="background:#9c27b0" type="button"></button>
+                          <button class="avatar-color-btn" data-color="#607d8b" style="background:#607d8b" type="button"></button>
+                        </div>
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="settings-section">
+                <h3>账号安全</h3>
+                <div class="settings-form">
+                  <label class="settings-field">
+                    <span class="field-label">当前密码</span>
+                    <input type="password" id="settings-current-password" placeholder="输入当前密码" />
+                  </label>
+                  <label class="settings-field">
+                    <span class="field-label">新密码</span>
+                    <input type="password" id="settings-new-password" placeholder="输入新密码" />
+                  </label>
+                  <label class="settings-field">
+                    <span class="field-label">确认新密码</span>
+                    <input type="password" id="settings-confirm-password" placeholder="再次输入新密码" />
+                  </label>
+                  <button class="button button-primary" id="change-password-btn" type="button">修改密码</button>
+                </div>
+              </div>
+
+              <div class="settings-section">
+                <h3>通知设置</h3>
+                <div class="settings-toggles">
+                  <label class="settings-toggle">
+                    <span>接收新店通知</span>
+                    <input type="checkbox" id="notify-new-shop" checked />
+                  </label>
+                  <label class="settings-toggle">
+                    <span>接收评价回复通知</span>
+                    <input type="checkbox" id="notify-review-reply" checked />
+                  </label>
+                  <label class="settings-toggle">
+                    <span>接收收藏店铺动态</span>
+                    <input type="checkbox" id="notify-favorite-update" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 我的收藏页面 -->
+            <div class="profile-favorites hidden" id="profile-favorites">
+              <div class="section-heading">
+                <h2>我的收藏</h2>
+                <span class="favorites-count" id="favorites-count-detail">0 家店铺</span>
+              </div>
+              <div class="mini-list" id="favorites-list"></div>
+            </div>
+
+            <!-- 我的评价页面 -->
+            <div class="profile-reviews hidden" id="profile-reviews">
+              <div class="section-heading">
+                <h2>我的评价</h2>
+                <span class="reviews-count" id="reviews-count-detail">0 条评价</span>
+              </div>
+              <div class="mini-list" id="personal-reviews-list"></div>
+            </div>
+          </section>
+
+          <aside class="sidebar">
+            <div class="share-card-section">
+              <h3>分享卡片</h3>
+              <div class="share-card" id="share-card"></div>
+              <button class="button button-secondary share-copy" id="copy-share-card" type="button">
+                复制分享文案
+              </button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </div>
+
+    <!-- Leaflet 地图库 - 使用国内 CDN -->
+    <script
+      src="https://cdn.staticfile.org/leaflet/1.9.4/leaflet.js"
+    ></script>
+    <script src="./data.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
